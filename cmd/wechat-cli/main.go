@@ -6771,6 +6771,16 @@ func (s *server) toolSns(a map[string]any) (any, error) {
 		where = append(where, "content LIKE ?")
 		args = append(args, "%"+kw+"%")
 	}
+	wanted, err := parseSnsTIDs(getStr(a, "tid"))
+	if err != nil {
+		return nil, err
+	}
+	if len(wanted) > 0 {
+		where = append(where, "tid IN ("+strings.TrimSuffix(strings.Repeat("?,", len(wanted)), ",")+")")
+		for _, tid := range wanted {
+			args = append(args, tid)
+		}
+	}
 	wc := ""
 	if len(where) > 0 {
 		wc = "WHERE " + strings.Join(where, " AND ")
@@ -6780,6 +6790,8 @@ func (s *server) toolSns(a map[string]any) (any, error) {
 	if limit <= 0 {
 		limit = 20
 	}
+	// Posts asked for by id are all wanted, whatever the page size.
+	limit = maxInt(limit, len(wanted))
 	if offset < 0 {
 		offset = 0
 	}
@@ -6849,7 +6861,16 @@ func (s *server) toolSns(a map[string]any) (any, error) {
 			p.Comments = comments[tid]
 			ti++
 		}
-		s.attachSnsAvatars(posts)
+		s.attachSnsMedia(posts, getBool(a, "media"))
+		if includeDebugOutput(a) {
+			s.attachSnsAvatars(posts)
+		} else {
+			for _, p := range posts {
+				for i := range p.Media {
+					p.Media[i].snsMediaSource = nil
+				}
+			}
+		}
 	}
 	return posts, nil
 }
@@ -8390,26 +8411,35 @@ type snsPost struct {
 	Location   *snsLoc    `json:"location,omitempty"`
 	Likes      []snsReact `json:"likes,omitempty"`
 	Comments   []snsCmt   `json:"comments,omitempty"`
+	Warnings   []string   `json:"warnings,omitempty"`
 	ParseError string     `json:"parse_error,omitempty"`
 }
+
+// snsMedia is what a reader sees of one picture or video: its kind, its shape
+// and, once the file is on this machine, where to open it. Where it came from
+// (CDN address, token, key) is snsMediaSource, shown only with include_debug.
 type snsMedia struct {
 	Type          string `json:"type"`
-	RawType       int    `json:"raw_type,omitempty"`
-	SubType       string `json:"sub_type,omitempty"`
-	URL           string `json:"url,omitempty"`
-	Thumb         string `json:"thumb,omitempty"`
-	MD5           string `json:"md5,omitempty"`
-	URLKey        string `json:"url_key,omitempty"`
-	URLToken      string `json:"url_token,omitempty"`
-	URLEncIdx     string `json:"url_enc_idx,omitempty"`
-	ThumbKey      string `json:"thumb_key,omitempty"`
-	ThumbToken    string `json:"thumb_token,omitempty"`
-	ThumbEncIdx   string `json:"thumb_enc_idx,omitempty"`
 	Width         int    `json:"width,omitempty"`
 	Height        int    `json:"height,omitempty"`
-	TotalSize     int    `json:"total_size,omitempty"`
-	VideoMD5      string `json:"video_md5,omitempty"`
 	VideoDuration int    `json:"video_duration,omitempty"`
+	Path          string `json:"path,omitempty"`
+	*snsMediaSource
+}
+type snsMediaSource struct {
+	RawType     int    `json:"raw_type,omitempty"`
+	SubType     string `json:"sub_type,omitempty"`
+	URL         string `json:"url,omitempty"`
+	Thumb       string `json:"thumb,omitempty"`
+	MD5         string `json:"md5,omitempty"`
+	URLKey      string `json:"url_key,omitempty"`
+	URLToken    string `json:"url_token,omitempty"`
+	URLEncIdx   string `json:"url_enc_idx,omitempty"`
+	ThumbKey    string `json:"thumb_key,omitempty"`
+	ThumbToken  string `json:"thumb_token,omitempty"`
+	ThumbEncIdx string `json:"thumb_enc_idx,omitempty"`
+	TotalSize   int    `json:"total_size,omitempty"`
+	VideoMD5    string `json:"video_md5,omitempty"`
 }
 type snsLoc struct {
 	Name string  `json:"name"`
@@ -8449,13 +8479,16 @@ func parseSnsXML(raw string) (*snsPost, error) {
 			mt = "video"
 		}
 		p.Media = append(p.Media, snsMedia{
-			Type: mt, RawType: rawType, SubType: strings.TrimSpace(m.SubType),
-			URL: strings.TrimSpace(m.URL.Text), Thumb: strings.TrimSpace(m.Thumb.Text),
-			MD5:    strings.TrimSpace(m.URL.MD5),
-			URLKey: strings.TrimSpace(m.URL.Key), URLToken: strings.TrimSpace(m.URL.Token), URLEncIdx: strings.TrimSpace(m.URL.EncIdx),
-			ThumbKey: strings.TrimSpace(m.Thumb.Key), ThumbToken: strings.TrimSpace(m.Thumb.Token), ThumbEncIdx: strings.TrimSpace(m.Thumb.EncIdx),
-			Width: parseXMLInt(m.Size.Width), Height: parseXMLInt(m.Size.Height), TotalSize: parseXMLInt(m.Size.Total),
-			VideoMD5: strings.TrimSpace(m.VideoMD5), VideoDuration: parseXMLInt(m.VideoDuration),
+			Type: mt, Width: parseXMLInt(m.Size.Width), Height: parseXMLInt(m.Size.Height),
+			VideoDuration: parseXMLInt(m.VideoDuration),
+			snsMediaSource: &snsMediaSource{
+				RawType: rawType, SubType: strings.TrimSpace(m.SubType),
+				URL: strings.TrimSpace(m.URL.Text), Thumb: strings.TrimSpace(m.Thumb.Text),
+				MD5:    strings.TrimSpace(m.URL.MD5),
+				URLKey: strings.TrimSpace(m.URL.Key), URLToken: strings.TrimSpace(m.URL.Token), URLEncIdx: strings.TrimSpace(m.URL.EncIdx),
+				ThumbKey: strings.TrimSpace(m.Thumb.Key), ThumbToken: strings.TrimSpace(m.Thumb.Token), ThumbEncIdx: strings.TrimSpace(m.Thumb.EncIdx),
+				TotalSize: parseXMLInt(m.Size.Total), VideoMD5: strings.TrimSpace(m.VideoMD5),
+			},
 		})
 	}
 	lat, _ := strconv.ParseFloat(t.Location.Lat, 64)

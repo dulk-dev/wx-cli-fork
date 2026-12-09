@@ -169,7 +169,7 @@ jq -n --arg chat "聊天名" '{chat:$chat,limit:20}' | wechat-cli call-json time
 | `media` | 图片、视频、文件的可读本机路径 |
 | `members` | 群成员与群名片 |
 | `favorites` | 微信收藏 |
-| `sns-feed` / `sns-search` | 朋友圈时间线与搜索 |
+| `sns-feed` / `sns-search` | 朋友圈时间线与搜索；`--media` 把图片下载到本机并按发布顺序返回路径，`--tid` 指定某几条 |
 | `transfers` / `red-packets` | 转账与红包记录 |
 | `export` | 显式导出单个聊天到 JSONL / Markdown / HTML |
 | `schema` / `sql` | 只读数据库诊断 |

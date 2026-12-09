@@ -11,7 +11,7 @@ var sourceCommit = "development"
 const (
 	appName       = "wechat-cli"
 	legacyAppName = "wx-mcp"
-	appVersion    = "2.0.9"
+	appVersion    = "2.0.10"
 
 	stateDirName       = ".wechat-cli"
 	legacyStateDirName = ".wx-mcp"
