@@ -593,13 +593,14 @@ var toolDefs = []toolDef{
 		Name: "sns",
 		Description: "朋友圈 timeline. 返回字段: tid / username / nickname / " +
 			"create_time / content / type / private / liked_by_me / " +
-			"media ([type image|video, width, height, video_duration, path]) / location (name/lat/lon) / " +
+			"media ([type image|video, width, height, video_duration, path, cover_path]) / location (name/lat/lon) / " +
 			"likes ([username, nickname]) / " +
 			"comments ([username, nickname, content, create_time, reply_to, reply_to_nick]) / warnings. " +
-			"图片不在本机: media.path 只在图片已下载时出现. 传 media=true 会从微信朋友圈 CDN 下载并解密本次返回的全部图片, " +
-			"存为 media-cache/<账号>/sns/<tid>/<第几张>.<ext> 并返回 path, 之后的读取直接返回本地路径. " +
-			"单次最多下载 60 秒: sns_media_pending 表示还没下完, 原样再读一次; sns_media_unavailable 表示 CDN 已不提供; " +
-			"sns_video_not_supported 表示该条是视频, 暂不下载; strict read-only 下不下载 (sns_media_fetch_disabled). " +
+			"图片和视频不在本机: media.path 只在文件已下载时出现. 传 media=true 会从微信朋友圈 CDN 下载并解密本次返回的全部图片和视频, " +
+			"存为 media-cache/<账号>/sns/<tid>/<第几个>.<ext> (视频是 <第几个>.mp4, 封面图是 <第几个>.cover.<ext>, 在 cover_path) 并返回 path, 之后的读取直接返回本地路径. " +
+			"分享链接的 media 是链接卡片的缩略图. " +
+			"单次最多下载 120 秒: sns_media_pending 表示还没下完, 原样再读一次, 大视频会从断点接着下; sns_media_unavailable 表示 CDN 已不提供; " +
+			"strict read-only 下不下载 (sns_media_fetch_disabled). " +
 			"CDN 地址/token/key/md5 与 avatar_url 默认不返回, 需要时传 include_debug=true. " +
 			"时间过滤针对 XML 里的 createTime (非 SQL tid), 先按 tid DESC 粗拉再解析过滤.",
 		InputSchema: jsonSchema(snsFeedProps(), nil),
@@ -607,7 +608,7 @@ var toolDefs = []toolDef{
 	{
 		Name: "sns_feed",
 		Description: "朋友圈时间线: 正文、点赞、评论, 以及每张图/视频的 type/width/height. " +
-			"要看图或保存图片时传 media=true (可配合 tid 只取某几条): 图片下载到本机并在 media[].path 返回, 按发布顺序排列. " +
+			"要看或保存图片、视频时传 media=true (可配合 tid 只取某几条): 文件下载到本机并在 media[].path 返回 (视频另有封面图 cover_path), 按发布顺序排列. " +
 			"path 缺失的原因见该条 warnings (sns_media_pending 再读一次即可). 支持 user/keyword/after/before/limit/offset.",
 		InputSchema: jsonSchema(snsFeedProps(), nil),
 	},
@@ -847,7 +848,7 @@ func snsFeedProps() props {
 		"before":        strProp("截止时间 (unix秒 或 2006-01-02)"),
 		"limit":         intProp("返回条数 (默认 20)"),
 		"offset":        intProp("跳过条数 (默认 0)"),
-		"media":         boolProp("下载本次返回的图片并在 media[].path 给出本地路径 (默认 false)"),
-		"include_debug": boolProp("是否返回 CDN 地址/token/key/md5 与 avatar_url (默认 false)"),
+		"media":         boolProp("下载本次返回的图片和视频并在 media[].path 给出本地路径 (默认 false)"),
+		"include_debug": boolProp("是否返回 CDN 地址/token/key/enc_key/md5 与 avatar_url (默认 false)"),
 	}
 }

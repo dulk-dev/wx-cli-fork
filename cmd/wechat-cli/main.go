@@ -8379,6 +8379,9 @@ type xmlMedia struct {
 	Size          xmlMSize    `xml:"size"`
 	VideoMD5      string      `xml:"videomd5"`
 	VideoDuration string      `xml:"videoDuration"`
+	Enc           struct {
+		Key string `xml:"key,attr"`
+	} `xml:"enc"`
 }
 type xmlMediaURL struct {
 	Text   string `xml:",chardata"`
@@ -8424,6 +8427,7 @@ type snsMedia struct {
 	Height        int    `json:"height,omitempty"`
 	VideoDuration int    `json:"video_duration,omitempty"`
 	Path          string `json:"path,omitempty"`
+	CoverPath     string `json:"cover_path,omitempty"`
 	*snsMediaSource
 }
 type snsMediaSource struct {
@@ -8438,6 +8442,7 @@ type snsMediaSource struct {
 	ThumbKey    string `json:"thumb_key,omitempty"`
 	ThumbToken  string `json:"thumb_token,omitempty"`
 	ThumbEncIdx string `json:"thumb_enc_idx,omitempty"`
+	EncKey      string `json:"enc_key,omitempty"`
 	TotalSize   int    `json:"total_size,omitempty"`
 	VideoMD5    string `json:"video_md5,omitempty"`
 }
@@ -8474,8 +8479,10 @@ func parseSnsXML(raw string) (*snsPost, error) {
 	}
 	for _, m := range t.Content.MediaList.Items {
 		rawType := parseXMLInt(m.Type)
+		// 6 is a video. Everything else shows as a picture: 2 a photo, the
+		// rest the thumbnail of a shared link.
 		mt := "image"
-		if rawType != 2 {
+		if rawType == 6 {
 			mt = "video"
 		}
 		p.Media = append(p.Media, snsMedia{
@@ -8487,6 +8494,7 @@ func parseSnsXML(raw string) (*snsPost, error) {
 				MD5:    strings.TrimSpace(m.URL.MD5),
 				URLKey: strings.TrimSpace(m.URL.Key), URLToken: strings.TrimSpace(m.URL.Token), URLEncIdx: strings.TrimSpace(m.URL.EncIdx),
 				ThumbKey: strings.TrimSpace(m.Thumb.Key), ThumbToken: strings.TrimSpace(m.Thumb.Token), ThumbEncIdx: strings.TrimSpace(m.Thumb.EncIdx),
+				EncKey:    strings.TrimSpace(m.Enc.Key),
 				TotalSize: parseXMLInt(m.Size.Total), VideoMD5: strings.TrimSpace(m.VideoMD5),
 			},
 		})
