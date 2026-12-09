@@ -2707,7 +2707,7 @@ func TestParseKVFlagsPreservesStringIDs(t *testing.T) {
 }
 
 func TestParseSnsXMLMediaMetadata(t *testing.T) {
-	raw := `<SnsDataItem><TimelineObject><id>tid1</id><username>wxid_a</username><createTime>1776330000</createTime><contentDesc>hello</contentDesc><ContentObject><type>1</type><mediaList><media><type>15</type><sub_type>10</sub_type><url enc_idx="1" key="video-key" token="video-token">https://example.test/video.mp4</url><thumb enc_idx="0" key="thumb-key" token="thumb-token">https://example.test/thumb.jpg</thumb><size width="720" height="1280" totalSize="123456" /><videomd5>video-md5</videomd5><videoDuration>37</videoDuration></media></mediaList></ContentObject></TimelineObject><LocalExtraInfo><nickname>Alice</nickname></LocalExtraInfo></SnsDataItem>`
+	raw := `<SnsDataItem><TimelineObject><id>tid1</id><username>wxid_a</username><createTime>1776330000</createTime><contentDesc>hello</contentDesc><ContentObject><type>1</type><mediaList><media><type>6</type><sub_type>10</sub_type><url enc_idx="1" key="video-key" token="video-token">https://example.test/video.mp4</url><thumb enc_idx="0" key="thumb-key" token="thumb-token">https://example.test/thumb.jpg</thumb><size width="720" height="1280" totalSize="123456" /><videomd5>video-md5</videomd5><videoDuration>37</videoDuration><enc key="4242">1</enc><LivePhoto><liveMedia><enc key="9">1</enc></liveMedia></LivePhoto></media></mediaList></ContentObject></TimelineObject><LocalExtraInfo><nickname>Alice</nickname></LocalExtraInfo></SnsDataItem>`
 	post, err := parseSnsXML(raw)
 	if err != nil {
 		t.Fatalf("parseSnsXML returned error: %v", err)
@@ -2716,7 +2716,7 @@ func TestParseSnsXMLMediaMetadata(t *testing.T) {
 		t.Fatalf("media len = %d, want 1", len(post.Media))
 	}
 	m := post.Media[0]
-	if m.Type != "video" || m.RawType != 15 || m.SubType != "10" {
+	if m.Type != "video" || m.RawType != 6 || m.SubType != "10" || m.EncKey != "4242" {
 		t.Fatalf("media type fields = %#v", m)
 	}
 	if m.URLKey != "video-key" || m.URLToken != "video-token" || m.URLEncIdx != "1" {
