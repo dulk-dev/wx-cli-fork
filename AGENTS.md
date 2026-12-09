@@ -319,6 +319,19 @@ des says 收到转账 to the payer too); red packets read `[红包] <wish>`.
 `red-packets` rows carry `time_iso`. `favorites` returns title, text and
 `items` (a saved chat line by line with sender and time; a note's paragraphs);
 the raw XML needs `--include-raw`.
+`sns-feed` / `sns-search` return each Moments post's text, likes, comments and
+`media` (`type`, `width`, `height`, `video_duration`). Moments pictures are not
+on disk; `--media` downloads the pictures of the returned posts from the
+Moments CDN, decrypts them (ISAAC-64 keystream seeded by the post's key) and
+returns `media[].path`, stored as `media-cache/<account>/sns/<tid>/<n>.<ext>`
+with `n` the picture's place in the post, so a post's folder is its pictures
+in order. Later reads return the path without the network. `--tid a,b` selects
+posts by id. One read downloads for at most 60 s; a post's `warnings` explain
+a missing path: `sns_media_pending` (read again), `sns_media_unavailable` (the
+CDN no longer serves it), `sns_video_not_supported`, `sns_media_fetch_disabled`
+(strict read-only). Only Moments CDN hosts are contacted and the result must
+be a picture of the post's shape. Since 2.0.10 CDN address, token, key, md5
+and `avatar_url` need `--include-debug`.
 On `voice_asr_not_installed`, `wechat-cli asr setup` installs local voice
 transcription (no user input; downloads a speech model). A WeChat note (笔记)
 is `kind: note` with the same item list as `forward_chat`.

@@ -604,7 +604,7 @@ func readOSCoverageMatrix() []map[string]any {
 		coverageRow("system_recall", "supported", "timeline/search", "system/recall text as visible in WeChat", "raw system content"),
 		coverageRow("group_members", "supported", "members", "username, display name, owner/friend flags", "member stats when requested"),
 		coverageRow("contact_labels", "supported", "contacts/labels", "contact labels as id/name refs and bidirectional contact filtering", "ContactInfo protobuf field 30 plus contact_label definitions"),
-		coverageRow("moments", "supported", "sns-feed/sns-search/sns-notifications", "posts, comments, likes, media metadata", "raw SNS XML/media keys"),
+		coverageRow("moments", "supported", "sns-feed/sns-search/sns-notifications", "posts, comments, likes, pictures as local files (--media)", "CDN address/token/key, avatar_url"),
 		coverageRow("favorites", "supported", "favorites", "favorite type, source, title/description/url", "raw favorite XML"),
 		coverageRow("chatroom_announcements", "supported", "announcements", "announcement, editor, publish time", "raw contact DB fields"),
 	}
