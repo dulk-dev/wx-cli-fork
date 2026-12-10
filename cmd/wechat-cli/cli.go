@@ -151,11 +151,7 @@ func maybeRunCLI(args []string) bool {
 		runCLIHelp(strings.Join(args[1:], " "), opts)
 		return true
 	case "-v", "--version", "version":
-		writeCLISuccess("version", "version", map[string]any{
-			"name":    appName,
-			"version": appVersion,
-			"commit":  sourceCommit,
-		}, opts)
+		writeCLISuccess("version", "version", versionInfo(), opts)
 		return true
 	case "tools", "list-tools", "list_tools":
 		runToolsCLI(args[1:], opts)
