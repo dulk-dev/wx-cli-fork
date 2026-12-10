@@ -356,8 +356,23 @@ function Install-Components {
       $oldCgo = $env:CGO_ENABLED
       try {
         $env:CGO_ENABLED = "0"
-        Write-Log "CGO_ENABLED=0 go build -o $stage\$AppName.exe ./cmd/wechat-cli"
-        & go build -o (Join-Path $stage "$AppName.exe") ./cmd/wechat-cli 2>&1 | Tee-Object -FilePath $log -Append | Out-Null
+        $ldflags = @()
+        $head = (& git rev-parse HEAD 2>$null)
+        if ($LASTEXITCODE -eq 0) { $head = "$head".Trim() } else { $head = "" }
+        if ($head -match '^[0-9a-f]{40}$') {
+          $porcelain = (& git status --porcelain)
+          if ($porcelain) { $head += "-dirty" }
+          $ldflags += "-X main.sourceHead=$head"
+        }
+        $branch = (& git rev-parse --abbrev-ref HEAD 2>$null)
+        if ($LASTEXITCODE -eq 0) { $branch = "$branch".Trim() } else { $branch = "" }
+        if ($branch -and $branch -ne "HEAD") { $ldflags += "-X main.sourceBranch=$branch" }
+        $buildArgs = @("build", "-o", (Join-Path $stage "$AppName.exe"), "./cmd/wechat-cli")
+        if ($ldflags.Count -gt 0) {
+          $buildArgs = @("build", "-ldflags", ($ldflags -join " "), "-o", (Join-Path $stage "$AppName.exe"), "./cmd/wechat-cli")
+        }
+        Write-Log ("CGO_ENABLED=0 go " + ($buildArgs -join " "))
+        & go @buildArgs 2>&1 | Tee-Object -FilePath $log -Append | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "go build failed with exit code $LASTEXITCODE" }
       } finally {
         if ($null -eq $oldCgo) {

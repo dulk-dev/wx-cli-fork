@@ -6,7 +6,26 @@ import (
 	"strings"
 )
 
-var sourceCommit = "development"
+var (
+	sourceCommit = "development"
+	sourceHead   = ""
+	sourceBranch = ""
+)
+
+func versionInfo() map[string]any {
+	data := map[string]any{
+		"name":    appName,
+		"version": appVersion,
+		"commit":  sourceCommit,
+	}
+	if head := strings.TrimSpace(sourceHead); head != "" {
+		data["head"] = head
+	}
+	if branch := strings.TrimSpace(sourceBranch); branch != "" {
+		data["branch"] = branch
+	}
+	return data
+}
 
 const (
 	appName       = "wechat-cli"

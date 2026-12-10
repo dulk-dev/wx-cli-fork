@@ -200,7 +200,35 @@ func TestCLIVersionCommand(t *testing.T) {
 		t.Fatalf("version output is not success envelope: %v\n%s", err, string(out))
 	}
 	data, ok := env.Data.(map[string]any)
-	if !ok || data["name"] != appName || data["version"] != appVersion {
+	if !ok || data["name"] != appName || data["version"] != appVersion || data["commit"] != sourceCommit {
+		t.Fatalf("version data = %#v", env.Data)
+	}
+	if _, exists := data["head"]; exists {
+		t.Fatalf("unset head was emitted: %#v", data)
+	}
+	if _, exists := data["branch"]; exists {
+		t.Fatalf("unset branch was emitted: %#v", data)
+	}
+}
+
+func TestCLIVersionIncludesBuildIdentity(t *testing.T) {
+	oldHead, oldBranch := sourceHead, sourceBranch
+	t.Cleanup(func() {
+		sourceHead, sourceBranch = oldHead, oldBranch
+	})
+	sourceHead = "80ca22f3a465664c93f940b8768a7e6bcd57c2dd"
+	sourceBranch = "patch"
+	out := captureStdout(t, func() {
+		if !maybeRunCLI([]string{"version"}) {
+			t.Fatal("version was not handled by CLI")
+		}
+	})
+	var env cliSuccessEnvelope
+	if err := json.Unmarshal(out, &env); err != nil {
+		t.Fatalf("version output is not success envelope: %v\n%s", err, string(out))
+	}
+	data, ok := env.Data.(map[string]any)
+	if !ok || data["commit"] != sourceCommit || data["head"] != sourceHead || data["branch"] != "patch" {
 		t.Fatalf("version data = %#v", env.Data)
 	}
 }
