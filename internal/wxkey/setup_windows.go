@@ -509,8 +509,10 @@ func windowsScanRegion(process uintptr, base, size uintptr, targetSalts map[stri
 		if r != 0 && got > 0 {
 			data := append(append([]byte{}, overlap...), buf[:got]...)
 			scanRawKeyLiterals(data, targetSalts, found)
-			if len(data) > 128 {
-				overlap = append(overlap[:0], data[len(data)-128:]...)
+			// 99-byte x'...' literals can sit across a chunk boundary.
+			const patternOverlap = 128
+			if len(data) > patternOverlap {
+				overlap = append(overlap[:0], data[len(data)-patternOverlap:]...)
 			} else {
 				overlap = append(overlap[:0], data...)
 			}
@@ -520,21 +522,38 @@ func windowsScanRegion(process uintptr, base, size uintptr, targetSalts map[stri
 	return nil
 }
 
+// WeChat 4.1+ stores the 99-byte x'<64 hex key><32 hex salt>' literal XORed
+// with this mask from its first byte. The same mask is used on Windows, macOS,
+// and Linux, so the scan does not follow version-specific object offsets.
+var wcdbCipherXORMask = [32]byte{
+	0xd2, 0xc7, 0x44, 0x24, 0x58, 0x02, 0x00, 0x00,
+	0x00, 0x48, 0x89, 0x44, 0x24, 0x50, 0x48, 0x8b,
+	0x45, 0x00, 0x48, 0x84, 0x4c, 0x24, 0x48, 0x48,
+	0x89, 0x44, 0x25, 0x40, 0x48, 0x58, 0x4c, 0x24,
+}
+
 func scanRawKeyLiterals(data []byte, targetSalts map[string]bool, found map[string]string) int {
+	const patternLen = 99
+	if len(data) < patternLen {
+		return 0
+	}
+	xorPrefix0 := 'x' ^ wcdbCipherXORMask[0]
+	xorPrefix1 := '\'' ^ wcdbCipherXORMask[1]
+	xorSuffix := '\'' ^ wcdbCipherXORMask[(patternLen-1)%len(wcdbCipherXORMask)]
 	var hits int
-	for i := 0; i+99 <= len(data); i++ {
-		if data[i] != 'x' || data[i+1] != '\'' || data[i+98] != '\'' {
+	for i := 0; i+patternLen <= len(data); i++ {
+		window := data[i : i+patternLen]
+		var key, salt string
+		var ok bool
+		switch {
+		case window[0] == 'x' && window[1] == '\'' && window[patternLen-1] == '\'':
+			key, salt, ok = decodeXHexPattern(window, false)
+		case window[0] == xorPrefix0 && window[1] == xorPrefix1 && window[patternLen-1] == xorSuffix:
+			key, salt, ok = decodeXHexPattern(window, true)
+		}
+		if !ok || !targetSalts[salt] {
 			continue
 		}
-		hexBytes := data[i+2 : i+98]
-		if !asciiHex(hexBytes) {
-			continue
-		}
-		salt := strings.ToLower(string(hexBytes[64:96]))
-		if !targetSalts[salt] {
-			continue
-		}
-		key := strings.ToLower(string(hexBytes[:64]))
 		if _, err := hex.DecodeString(key); err != nil {
 			continue
 		}
@@ -544,13 +563,26 @@ func scanRawKeyLiterals(data []byte, targetSalts map[string]bool, found map[stri
 	return hits
 }
 
-func asciiHex(b []byte) bool {
-	for _, c := range b {
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-			return false
+func decodeXHexPattern(window []byte, masked bool) (key, salt string, ok bool) {
+	hexBytes := make([]byte, 96)
+	for j := range hexBytes {
+		c := window[2+j]
+		if masked {
+			c ^= wcdbCipherXORMask[(2+j)%len(wcdbCipherXORMask)]
 		}
+		if !isASCIIHex(c) {
+			return "", "", false
+		}
+		if c >= 'A' && c <= 'F' {
+			c += 'a' - 'A'
+		}
+		hexBytes[j] = c
 	}
-	return true
+	return string(hexBytes[:64]), string(hexBytes[64:]), true
+}
+
+func isASCIIHex(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
 func wxidFromAccountDir(path string) string {
